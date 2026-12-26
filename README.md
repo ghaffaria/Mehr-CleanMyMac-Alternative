@@ -52,9 +52,19 @@ File lists in these screenshots come from a sample folder created for documentat
 
 Download `Mehr.dmg` from the [latest release](https://github.com/ghaffaria/Mehr-CleanMyMac-Alternative/releases/latest), open it, and drag **Mehr** onto **Applications**.
 
-This build is signed ad hoc. It is not notarized. On first launch, macOS may ask you to confirm that you want to open it. Use Finder, Control-click Mehr, and choose Open if Gatekeeper blocks the first launch.
+Mehr requires an Apple silicon Mac running macOS 14 or later. The download is signed ad hoc and has not been notarized by Apple.
 
-Mehr needs macOS 14 or later.
+### First launch
+
+Open **Mehr** from **Applications**. If macOS says it can’t verify the developer or check the app for malicious software, you may be able to approve this copy. First make sure you downloaded it from the official GitHub release and that the file is intact.
+
+1. Dismiss the alert and open **System Settings → Privacy & Security**.
+2. Scroll down to **Security**. If **Open Anyway** appears for Mehr, click it. The button is available for about an hour after you try to open the app.
+3. Authenticate if prompted, then confirm that you want to open Mehr.
+
+If macOS says **“Mehr” is damaged and can’t be opened**, stop and download a fresh copy from the [latest release](https://github.com/ghaffaria/Mehr-CleanMyMac-Alternative/releases/latest). If the warning persists, [open an issue](https://github.com/ghaffaria/Mehr-CleanMyMac-Alternative/issues) with your macOS version, the Mehr release number, and the exact message.
+
+See [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445) for details on each warning.
 
 ### Build from source
 

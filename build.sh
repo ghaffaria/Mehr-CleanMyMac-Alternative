@@ -28,6 +28,8 @@ for hero in "$ROOT"/Resources/hero-*.png; do
   fi
 done
 chmod +x "$APP/Contents/MacOS/$APP_NAME"
+codesign --force --sign - "$APP"
+codesign --verify --strict "$APP"
 
 DMG="$DIST/${APP_NAME}.dmg"
 STAGE="$DIST/dmg"

@@ -18,7 +18,7 @@ The app is named after Mehr, the Iranian yazata of light and covenant. Each modu
 
 Developer: [Alireza Ghaffari](https://github.com/ghaffaria)
 
-Current version: 0.17.4
+Current version: 0.17.5
 
 ## Screenshots
 
@@ -53,6 +53,10 @@ File lists in these screenshots come from a sample folder created for documentat
 Download `Mehr.dmg` from the [latest release](https://github.com/ghaffaria/Mehr-CleanMyMac-Alternative/releases/latest), open it, and drag **Mehr** onto **Applications**.
 
 Mehr requires an Apple silicon Mac running macOS 14 or later. The download is signed ad hoc and has not been notarized by Apple.
+
+### Update Mehr
+
+In **Settings → General**, click **Update** to check GitHub for a newer stable release. If one is available, Mehr downloads the disk image, verifies its SHA-256 checksum and the app signature, then replaces and reopens the running copy. If macOS blocks the restart, Mehr restores the previous copy. You can also download the release manually.
 
 ### First launch
 
@@ -157,7 +161,7 @@ Jamshid reviews installed apps and the files they leave behind.
 - A review of every related path before uninstall, so any file can be kept
 - Sort by name, size, or last opened
 - Trash only after confirmation
-- An App Store updates shortcut; Mehr does not install updates itself
+- A shortcut to App Store updates for your other apps
 
 ### Zamyad · My Clutter
 
@@ -256,6 +260,7 @@ Mehr may also ask to control login items through System Events, so Vayu can list
 - Scans, history, and receipts stay on the Mac.
 - The Analytics setting is off by default. The current build stores that preference and does not send analytics.
 - Kaveh ping and DNS lookup contact only the addresses you ask them to check.
+- Mehr checks GitHub for updates only when you click **Update**.
 - Mehr does not upload file names, paths, or cleanup results.
 
 ## Design

@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.17.4</string>
+	<string>0.17.5</string>
 	<key>CFBundleVersion</key>
-	<string>44</string>
+	<string>45</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Mehr reads login items so Vayu can show what opens when you start your Mac.</string>
 	<key>NSHumanReadableCopyright</key>

@@ -69,6 +69,9 @@ struct SettingsView: View {
             }
             .frame(width: 220)
 
+            sectionTitle("Software Update")
+            MehrUpdateView()
+
             sectionTitle("Analytics")
             Toggle("Enable Analytics", isOn: $settings.enableAnalytics)
             Text("Mehr keeps scan history on this Mac. Analytics stay off unless you turn them on.")

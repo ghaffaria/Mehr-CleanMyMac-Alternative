@@ -278,4 +278,6 @@ build.sh               Release build, app bundle, and drag-and-drop DMG
 
 ## License
 
-No license file is included yet. Until a license is added, the source is published for reading and review on GitHub.
+Copyright © 2026 Alireza Ghaffari.
+
+Mehr is licensed under the [Apache License 2.0](LICENSE).

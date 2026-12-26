@@ -18,7 +18,7 @@ The app is named after Mehr, the Iranian yazata of light and covenant. Each modu
 
 Developer: [Alireza Ghaffari](https://github.com/ghaffaria)
 
-Current version: 0.17.3
+Current version: 0.17.4
 
 ## Screenshots
 

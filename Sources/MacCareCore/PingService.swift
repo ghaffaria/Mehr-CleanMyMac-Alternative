@@ -39,7 +39,8 @@ public enum PingService {
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/sbin/ping")
-        process.arguments = ["-c", "1", "-W", "\(timeoutMilliseconds)", target]
+        // Connect the ICMP socket to the selected peer and avoid reverse DNS lookups.
+        process.arguments = ["--apple-connect", "-n", "-c", "1", "-W", "\(timeoutMilliseconds)", target]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output

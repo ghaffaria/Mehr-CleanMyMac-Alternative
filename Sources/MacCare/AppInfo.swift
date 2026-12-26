@@ -5,11 +5,11 @@ enum AppInfo {
     static let developerGitHub = "https://github.com/ghaffaria"
 
     static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.17.3"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.17.4"
     }
 
     static var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "43"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "44"
     }
 
     static var versionLabel: String {

@@ -32,10 +32,11 @@ public enum TrashService {
         if DiskDisplay.isSynthetic(node) {
             return false
         }
-        if protectedPaths.contains(node.path) {
+        let path = PathSafety.resolvedPath(node.path)
+        if protectedPaths.contains(path) || protectedPaths.contains(node.path) {
             return false
         }
-        if node.path.hasPrefix("/System/") {
+        if path == "/System" || path.hasPrefix("/System/") {
             return false
         }
         return true

@@ -51,7 +51,7 @@ public enum PerformanceTrashService {
     }
 
     private static func removeSystemLoginItem(named name: String) throws {
-        let escaped = name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let escaped = try PathSafety.appleScriptEscaped(name)
         let script = "tell application \"System Events\" to delete login item \"\(escaped)\""
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")

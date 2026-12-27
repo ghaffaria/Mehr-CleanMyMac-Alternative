@@ -43,4 +43,15 @@ final class DiskScannerTests: XCTestCase {
         )
         XCTAssertFalse(TrashService.canTrash(home))
     }
+
+    func testTrashProtectsStandardizedSystemPaths() {
+        let disguised = DiskNode(
+            name: "Safari.app",
+            path: "/Applications/../System/Applications/Safari.app",
+            size: 1,
+            isDirectory: true,
+            isHidden: false
+        )
+        XCTAssertFalse(TrashService.canTrash(disguised))
+    }
 }

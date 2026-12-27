@@ -41,8 +41,8 @@ public enum JunkTrashService {
     }
 
     public static func canTrash(_ item: JunkItem, home: URL) -> Bool {
-        let path = URL(fileURLWithPath: item.path).standardizedFileURL.path
-        let homePath = home.standardizedFileURL.path
+        let path = PathSafety.resolvedPath(item.path)
+        let homePath = PathSafety.resolvedPath(home)
         if path == homePath { return false }
         if item.category == .nodeModules || item.category == .rustTargets {
             let name = URL(fileURLWithPath: path).lastPathComponent
@@ -53,8 +53,7 @@ public enum JunkTrashService {
             return true
         }
         return allowedRoots(home: home).contains { root in
-            let standardized = URL(fileURLWithPath: root).standardizedFileURL.path
-            return path == standardized || path.hasPrefix(standardized + "/")
+            PathSafety.isEqualOrInside(path, root: root)
         }
     }
 
@@ -74,8 +73,9 @@ public enum JunkTrashService {
                     throw TrashError.protectedPath(path)
                 }
                 if FileManager.default.fileExists(atPath: path) {
+                    let bytes = ScanSupport.directorySize(of: URL(fileURLWithPath: path)).size
                     let trashURL = try TrashMover.move(URL(fileURLWithPath: path))
-                    receipts.append(.trashed(name: URL(fileURLWithPath: path).lastPathComponent, originalPath: path, trashURL: trashURL, bytes: item.size))
+                    receipts.append(.trashed(name: URL(fileURLWithPath: path).lastPathComponent, originalPath: path, trashURL: trashURL, bytes: bytes))
                 }
             }
             return receipts

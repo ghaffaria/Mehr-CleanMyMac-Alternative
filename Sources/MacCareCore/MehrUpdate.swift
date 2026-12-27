@@ -81,16 +81,23 @@ public struct MehrUpdate: Sendable {
         try await install(image: image, at: destination, restart: restart)
     }
 
-    func install(image: URL, at destination: URL, restart: @MainActor (URL) async throws -> Void) async throws {
+    func install(
+        image: URL,
+        at destination: URL,
+        lockURL: URL = MehrUpdate.defaultLockURL,
+        restart: @MainActor (URL) async throws -> Void
+    ) async throws {
         let files = FileManager.default
         let data = try Data(contentsOf: image, options: .mappedIfSafe)
         let checksum = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard data.count == size, checksum == digest.dropFirst(7) else {
             throw Failure.invalidDownload
         }
-        // Lock the installation directory across the swap and restart, including other Mehr instances.
-        let directory = destination.deletingLastPathComponent()
-        let fd = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        try files.createDirectory(at: lockURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !files.fileExists(atPath: lockURL.path) {
+            files.createFile(atPath: lockURL.path, contents: Data())
+        }
+        let fd = open(lockURL.path, O_RDWR | O_CLOEXEC)
         guard fd >= 0 else { throw Failure.installation }
         defer { close(fd) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw Failure.installation }
@@ -112,7 +119,7 @@ public struct MehrUpdate: Sendable {
         defer { if cleanUp { try? files.removeItem(at: work) } }
         let candidate = work.appendingPathComponent("Mehr.app")
         try copyApp(from: image, into: candidate)
-        try verifyApp(candidate)
+        try verifyApp(candidate, replacing: destination)
         try Task.checkCancellation()
         try swap(destination, candidate)
         do {
@@ -157,17 +164,43 @@ public struct MehrUpdate: Sendable {
         guard process.terminationStatus == 0 else { throw Failure.invalidDownload }
     }
 
-    private func verifyApp(_ url: URL) throws {
+    static var defaultLockURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Mehr/update.lock")
+    }
+
+    private func verifyApp(_ url: URL, replacing destination: URL) throws {
         var code: SecStaticCode?
+        var requirement: SecRequirement?
         let flags = SecCSFlags(rawValue: UInt32(kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate))
-        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess,
-              let code, SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess,
+        let requirementText = "identifier \"local.arg.Mehr\""
+        guard SecRequirementCreateWithString(requirementText as CFString, [], &requirement) == errSecSuccess,
+              let requirement,
+              SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess,
+              let code, SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess,
               let app = Bundle(url: url), app.bundleIdentifier == "local.arg.Mehr",
               app.infoDictionary?["CFBundleShortVersionString"] as? String == version,
               app.infoDictionary?["CFBundleExecutable"] as? String == "Mehr",
               let executable = app.executableURL, FileManager.default.isExecutableFile(atPath: executable.path) else {
             throw Failure.invalidApp
         }
+        if let destinationTeam = signingTeam(of: destination) {
+            guard signingTeam(of: url) == destinationTeam else {
+                throw Failure.invalidApp
+            }
+        }
+    }
+
+    private func signingTeam(of url: URL) -> String? {
+        var code: SecStaticCode?
+        var info: CFDictionary?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess,
+              let code,
+              SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dictionary = info as? [String: Any] else {
+            return nil
+        }
+        return dictionary[kSecCodeInfoTeamIdentifier as String] as? String
     }
 
     private func swap(_ first: URL, _ second: URL) throws {

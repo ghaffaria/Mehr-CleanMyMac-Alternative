@@ -48,6 +48,45 @@ final class ProtectionScannerTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: outsider.path))
     }
 
+    func testFirefoxHistoryClearKeepsBookmarks() throws {
+        let home = try makeFixtureHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let places = try makeFirefoxPlaces(in: home)
+
+        let item = firefoxHistoryItem(path: places.path)
+        let outcome = ProtectionPrivacyService.remove(items: [item], home: home)
+
+        XCTAssertEqual(outcome.removed.map(\.name), [item.name])
+        XCTAssertTrue(outcome.failed.isEmpty)
+        XCTAssertEqual(outcome.receipts.count, 1)
+        XCTAssertEqual(try sqlValue(places, "SELECT COUNT(*) FROM moz_historyvisits;"), "0")
+        XCTAssertEqual(try sqlValue(places, "SELECT url FROM moz_places;"), "https://bookmark.example")
+        XCTAssertEqual(try sqlValue(places, "SELECT title FROM moz_bookmarks;"), "Saved")
+    }
+
+    func testFirefoxHistoryClearFailsWhenDatabaseIsLocked() throws {
+        let home = try makeFixtureHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let places = try makeFirefoxPlaces(in: home)
+        let locker = try holdExclusiveLock(on: places)
+        defer {
+            locker.terminate()
+            locker.waitUntilExit()
+        }
+
+        let item = firefoxHistoryItem(path: places.path)
+        let outcome = ProtectionPrivacyService.remove(items: [item], home: home)
+
+        XCTAssertTrue(outcome.removed.isEmpty)
+        XCTAssertEqual(outcome.failed.map(\.name), [item.name])
+        XCTAssertTrue(outcome.receipts.isEmpty)
+
+        locker.terminate()
+        locker.waitUntilExit()
+        XCTAssertEqual(try sqlValue(places, "SELECT COUNT(*) FROM moz_historyvisits;"), "2")
+        XCTAssertEqual(try sqlValue(places, "SELECT COUNT(*) FROM moz_bookmarks;"), "1")
+    }
+
     private func makeFixtureHome() throws -> URL {
         let home = FileManager.default.temporaryDirectory
             .appendingPathComponent("BahramHome-\(UUID().uuidString)", isDirectory: true)
@@ -110,6 +149,67 @@ final class ProtectionScannerTests: XCTestCase {
         try Data("ssh-ed25519 AAAATEST fixture\n".utf8).write(to: ssh.appendingPathComponent("authorized_keys"))
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: ssh.path)
         return home
+    }
+
+    private func makeFirefoxPlaces(in home: URL) throws -> URL {
+        let profile = home.appendingPathComponent("Library/Application Support/Firefox/Profiles/demo.default", isDirectory: true)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        let places = profile.appendingPathComponent("places.sqlite")
+        try runSQL(
+            places,
+            """
+            CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT);
+            CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY, place_id INTEGER);
+            CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, fk INTEGER, title TEXT);
+            INSERT INTO moz_places(id, url) VALUES (1, 'https://history.example');
+            INSERT INTO moz_places(id, url) VALUES (2, 'https://bookmark.example');
+            INSERT INTO moz_historyvisits(id, place_id) VALUES (1, 1);
+            INSERT INTO moz_historyvisits(id, place_id) VALUES (2, 2);
+            INSERT INTO moz_bookmarks(id, fk, title) VALUES (1, 2, 'Saved');
+            """
+        )
+        return places
+    }
+
+    private func firefoxHistoryItem(path: String) -> ProtectionItem {
+        ProtectionItem(
+            id: path,
+            name: "Firefox History · demo.default",
+            detail: "Local browsing history stored on this Mac.",
+            path: path,
+            category: .privacy,
+            group: "Browsers",
+            severity: .info,
+            removable: true
+        )
+    }
+
+    private func holdExclusiveLock(on database: URL) throws -> Process {
+        let input = Pipe()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = [database.path]
+        process.standardInput = input
+        process.standardOutput = Pipe()
+        process.standardError = Pipe()
+        try process.run()
+        input.fileHandleForWriting.write(Data("PRAGMA locking_mode=EXCLUSIVE;\nBEGIN EXCLUSIVE;\nSELECT 1;\n".utf8))
+        Thread.sleep(forTimeInterval: 0.2)
+        XCTAssertTrue(process.isRunning)
+        return process
+    }
+
+    private func sqlValue(_ url: URL, _ sql: String) throws -> String {
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = [url.path, sql]
+        process.standardOutput = output
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        return String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
     private func runSQL(_ url: URL, _ sql: String) throws {

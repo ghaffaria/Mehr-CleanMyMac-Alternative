@@ -8,6 +8,8 @@ final class PingServiceTests: XCTestCase {
         XCTAssertTrue(PingHost.isValid("example.com"))
         XCTAssertFalse(PingHost.isValid("8.8.8.8; rm -rf /"))
         XCTAssertFalse(PingHost.isValid(""))
+        XCTAssertFalse(PingHost.isValid("-n"))
+        XCTAssertFalse(PingHost.isValid("-c"))
     }
 
     func testParsesPingLatency() {

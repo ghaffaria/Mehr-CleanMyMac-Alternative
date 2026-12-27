@@ -2,9 +2,10 @@ import Foundation
 
 public enum ClutterTrashService {
     public static func canTrash(_ item: ClutterItem, home: URL) -> Bool {
-        let roots = allowedRoots(home: home)
-        if roots.contains(item.path) { return false }
-        return roots.contains { item.path.hasPrefix($0 + "/") }
+        let path = PathSafety.resolvedPath(item.path)
+        let roots = allowedRoots(home: home).map(PathSafety.resolvedPath)
+        if roots.contains(path) { return false }
+        return roots.contains { path.hasPrefix($0 + "/") }
     }
 
     @discardableResult

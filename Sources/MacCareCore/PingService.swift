@@ -25,6 +25,7 @@ public enum PingHost {
     public static func isValid(_ value: String) -> Bool {
         let host = normalized(value)
         guard !host.isEmpty, host.count <= 253 else { return false }
+        guard !host.hasPrefix("-"), !host.hasPrefix(".") else { return false }
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:")
         return host.unicodeScalars.allSatisfy { allowed.contains($0) }
     }
@@ -40,7 +41,7 @@ public enum PingService {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/sbin/ping")
         // Connect the ICMP socket to the selected peer and avoid reverse DNS lookups.
-        process.arguments = ["--apple-connect", "-n", "-c", "1", "-W", "\(timeoutMilliseconds)", target]
+        process.arguments = ["--apple-connect", "-n", "-c", "1", "-W", "\(timeoutMilliseconds)", "--", target]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output

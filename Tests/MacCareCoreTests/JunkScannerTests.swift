@@ -87,4 +87,31 @@ final class JunkScannerTests: XCTestCase {
         XCTAssertFalse(JunkTrashService.canTrash(homeItem, home: home))
         XCTAssertFalse(JunkTrashService.canTrash(outside, home: home))
     }
+
+    func testAIJunkReceiptsUseEachPathSize() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AnahitaAIJunk-\(UUID().uuidString)", isDirectory: true)
+        let first = home.appendingPathComponent("Library/Application Support/Cursor/Cache", isDirectory: true)
+        let second = home.appendingPathComponent("Library/Application Support/Cursor/CachedData", isDirectory: true)
+        try FileManager.default.createDirectory(at: first, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 8_000).write(to: first.appendingPathComponent("a.bin"))
+        try Data(repeating: 2, count: 2_000).write(to: second.appendingPathComponent("b.bin"))
+        defer { try? FileManager.default.removeItem(at: home) }
+
+        let firstSize = ScanSupport.directorySize(of: first).size
+        let secondSize = ScanSupport.directorySize(of: second).size
+        let item = JunkItem(
+            name: "Cursor",
+            path: first.path,
+            size: firstSize + secondSize,
+            category: .aiJunk,
+            detail: "\(first.path)\n\(second.path)"
+        )
+        let receipts = try JunkTrashService.moveToTrash(item, home: home)
+        XCTAssertEqual(receipts.count, 2)
+        XCTAssertEqual(Set(receipts.map(\.bytes)), Set([firstSize, secondSize]))
+        XCTAssertEqual(receipts.reduce(0) { $0 + $1.bytes }, firstSize + secondSize)
+        XCTAssertNotEqual(receipts.map(\.bytes), [item.size, item.size])
+    }
 }

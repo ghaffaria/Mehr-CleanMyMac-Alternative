@@ -770,8 +770,17 @@ public final class ProtectionScanner: @unchecked Sendable {
     }
 }
 
+struct LocalCommandResult {
+    var output: String
+    var status: Int32
+}
+
 enum LocalCommand {
     static func run(_ launchPath: String, _ arguments: [String], timeout: TimeInterval = 4) -> String {
+        runWithStatus(launchPath, arguments, timeout: timeout).output
+    }
+
+    static func runWithStatus(_ launchPath: String, _ arguments: [String], timeout: TimeInterval = 4) -> LocalCommandResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: launchPath)
         process.arguments = arguments
@@ -782,7 +791,7 @@ enum LocalCommand {
         do {
             try process.run()
         } catch {
-            return ""
+            return LocalCommandResult(output: "", status: -1)
         }
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning && Date() < deadline {
@@ -790,13 +799,18 @@ enum LocalCommand {
         }
         if process.isRunning {
             process.terminate()
+            process.waitUntilExit()
+            return LocalCommandResult(output: "", status: process.terminationStatus == 0 ? -1 : process.terminationStatus)
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         let err = error.fileHandleForReading.readDataToEndOfFile()
         let text = String(data: data, encoding: .utf8) ?? ""
+        let combined: String
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return String(data: err, encoding: .utf8) ?? ""
+            combined = String(data: err, encoding: .utf8) ?? ""
+        } else {
+            combined = text
         }
-        return text
+        return LocalCommandResult(output: combined, status: process.terminationStatus)
     }
 }

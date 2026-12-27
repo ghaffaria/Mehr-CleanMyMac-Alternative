@@ -29,19 +29,37 @@ public enum ProtectionPrivacyService {
     }
 
     private static func clearDatabase(at path: String) throws {
-        let statements: [String]
+        let sql: String
         if path.hasSuffix("History.db") {
-            statements = ["DELETE FROM history_visits;", "DELETE FROM history_items;"]
+            sql = """
+            BEGIN IMMEDIATE;
+            DELETE FROM history_visits;
+            DELETE FROM history_items;
+            COMMIT;
+            """
         } else if path.hasSuffix("places.sqlite") {
-            statements = ["DELETE FROM moz_historyvisits;", "DELETE FROM moz_places;"]
+            sql = """
+            BEGIN IMMEDIATE;
+            DELETE FROM moz_historyvisits;
+            DELETE FROM moz_places WHERE id NOT IN (SELECT fk FROM moz_bookmarks WHERE fk IS NOT NULL);
+            COMMIT;
+            """
         } else if path.hasSuffix("History") {
-            statements = ["DELETE FROM visits;", "DELETE FROM urls;"]
+            sql = """
+            BEGIN IMMEDIATE;
+            DELETE FROM visits;
+            DELETE FROM urls;
+            COMMIT;
+            """
         } else {
             _ = try TrashMover.move(URL(fileURLWithPath: path))
             return
         }
-        for sql in statements {
-            _ = LocalCommand.run("/usr/bin/sqlite3", [path, sql])
+        let result = LocalCommand.runWithStatus("/usr/bin/sqlite3", ["-bail", "-cmd", ".timeout 0", path, sql], timeout: 30)
+        guard result.status == 0 else {
+            throw NSError(domain: "Mehr.Privacy", code: Int(result.status), userInfo: [
+                NSLocalizedDescriptionKey: "Close the browser before clearing its history."
+            ])
         }
     }
 }

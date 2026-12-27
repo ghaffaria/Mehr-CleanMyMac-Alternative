@@ -151,4 +151,30 @@ final class AppScannerTests: XCTestCase {
         try AppTrashService.moveLeftoverToTrash(item, home: home)
         XCTAssertFalse(FileManager.default.fileExists(atPath: dmg.path))
     }
+
+    func testTrashRefusesEscapedAndSymlinkPaths() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PrometheusPath-\(UUID().uuidString)", isDirectory: true)
+        let downloads = home.appendingPathComponent("Downloads", isDirectory: true)
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("prometheus-outside-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: outside)
+        let link = downloads.appendingPathComponent("escape")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+        defer {
+            try? FileManager.default.removeItem(at: home)
+            try? FileManager.default.removeItem(at: outside)
+        }
+
+        let escaped = AppLeftover(
+            name: "passwd",
+            path: downloads.appendingPathComponent("../.ssh/authorized_keys").path,
+            size: 1,
+            kind: .leftoverFile
+        )
+        let symlink = AppLeftover(name: "escape", path: link.path, size: 1, kind: .leftoverFile)
+        XCTAssertFalse(AppTrashService.canTrashLeftover(escaped, home: home))
+        XCTAssertFalse(AppTrashService.canTrashLeftover(symlink, home: home))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+    }
 }

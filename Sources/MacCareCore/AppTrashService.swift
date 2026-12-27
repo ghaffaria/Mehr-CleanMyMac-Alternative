@@ -4,19 +4,19 @@ import Foundation
 public enum AppTrashService {
     public static func canTrashApp(_ app: InstalledApp, home: URL) -> Bool {
         if app.isSystemProtected { return false }
-        let path = app.path
+        let path = PathSafety.resolvedPath(app.path)
         if path.hasPrefix("/System/") { return false }
         if path.contains("/Mehr.app") || path.contains("/Apollo.app") { return false }
         let allowed = [
-            "/Applications",
-            home.appendingPathComponent("Applications").path
+            PathSafety.resolvedPath("/Applications"),
+            PathSafety.resolvedPath(home.appendingPathComponent("Applications").path)
         ]
-        return allowed.contains { path == $0 || path.hasPrefix($0 + "/") } && path.hasSuffix(".app")
+        return allowed.contains { path.hasPrefix($0 + "/") } && path.hasSuffix(".app")
     }
 
     public static func canTrashLeftover(_ item: AppLeftover, home: URL) -> Bool {
-        let path = item.path
-        let roots = leftoverRoots(home: home)
+        let path = PathSafety.resolvedPath(item.path)
+        let roots = leftoverRoots(home: home).map(PathSafety.resolvedPath)
         if roots.contains(path) { return false }
         return roots.contains { path.hasPrefix($0 + "/") }
     }
@@ -82,9 +82,7 @@ public enum AppTrashService {
     }
 
     private static func trashWithFinder(_ url: URL) throws {
-        let escaped = url.path
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
+        let escaped = try PathSafety.appleScriptEscaped(url.path)
         let source = """
         tell application "Finder"
             delete POSIX file "\(escaped)"
